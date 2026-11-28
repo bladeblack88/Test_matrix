@@ -22,3 +22,8 @@ Open `MatrixIPTV.xcodeproj` in Xcode on macOS. Select an iPad simulator/device a
 5. Implement EPG, archive link creation and catch-up playback.
 6. Verify stream compatibility on the actual iPad/iOS version.
 7. Port settings and any user-visible analytics/monitoring only where justified and disclosed.
+
+
+## Build status
+
+The first GitHub Actions simulator build completed successfully with Xcode 16.4 on the macOS 15 runner. The app targets iOS 12.0 and the build artifact is named `MatrixIPTV-simulator-app` in the workflow run. This artifact is for the iOS Simulator only; it is not an installable iPad package. A separate device build and signing/provisioning step is still required for installation on a physical iPad.

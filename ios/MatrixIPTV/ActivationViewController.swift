@@ -37,7 +37,7 @@ final class ActivationViewController: UIViewController {
 
         codeLabel.text = "Код появится здесь"
         codeLabel.textColor = UIColor(red: 0.35, green: 0.78, blue: 1, alpha: 1)
-        codeLabel.font = UIFont.monospacedSystemFont(ofSize: 27, weight: .semibold)
+        codeLabel.font = UIFont(name: "Menlo-Bold", size: 27) ?? UIFont.systemFont(ofSize: 27, weight: .semibold)
         codeLabel.textAlignment = .center
         codeLabel.numberOfLines = 0
 

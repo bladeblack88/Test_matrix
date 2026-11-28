@@ -44,3 +44,19 @@ The exact activation/login credentials and full request sequence are not yet est
 - Android's UDP conversion service is plain HTTP. Its availability, ATS policy, and compatibility must be verified before use on iOS.
 - Picture-in-picture, background audio, and archive seek behaviour require device-level testing.
 - iOS does not expose the same low-level thermal/CPU/network telemetry as Android. Monitoring must be redesigned rather than copied blindly.
+
+
+## Verified build
+
+- GitHub Actions run: https://github.com/bladeblack88/Test_matrix/actions/runs/46156372022
+- Result: `BUILD SUCCEEDED` (Xcode 16.4, macOS 15)
+- Artifact: `MatrixIPTV-simulator-app` (simulator `.app`, 14-day retention)
+- This confirms project structure and current Swift sources compile for the iOS Simulator with an iOS 12 deployment target. It does not validate playback against the IPTV service and is not an installable build for a physical iPad.
+
+## Remaining release work
+
+1. Reconstruct the activation/session flow from the Android client before making authenticated service calls.
+2. Implement channel and genre synchronization and local persistence.
+3. Implement favorites, search, EPG and archive playback.
+4. Test supported stream formats on iOS 12 and handle unsupported formats explicitly.
+5. Create a device build and sign it using a valid Apple development/distribution provisioning profile before installing on iPad.

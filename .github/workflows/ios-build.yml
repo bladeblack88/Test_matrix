@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ios-build-${{ github.ref }}
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build iPad simulator app
+    name: Build iPad simulator app and device IPA
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -64,7 +64,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Package unsigned IPA for sideload signing
+      - name: Package unsigned IPA
         run: |
           set -eu
           mkdir -p build/ipa/Payload
@@ -72,11 +72,24 @@ jobs:
           cd build/ipa
           zip -qr ../MatrixIPTV-unsigned.ipa Payload
 
-      - name: Upload unsigned iPad IPA
+      - name: Upload unsigned iPad IPA artifact
         uses: actions/upload-artifact@v4
-        if: success()
         with:
           name: MatrixIPTV-unsigned-IPA
           path: build/MatrixIPTV-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish persistent download release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-latest
+          name: MatrixIPTV for iPad (latest build)
+          prerelease: true
+          make_latest: false
+          files: build/MatrixIPTV-unsigned.ipa
+          overwrite_files: true
+          body: |
+            Unsigned iPad IPA for jailbroken devices.
+            Install with AppSync Unified and a file manager such as Filza.
+            This build targets iOS 12.0 and later. Device compatibility and playback require testing.

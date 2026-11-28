@@ -5,6 +5,8 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
 
     private let categories = ["Все", "Избранное", "Недавно", "Популярные", "HD"]
     private var selectedCategory = 0
+    private var selectedGenreID: String?
+    private var genres: [Genre] = []
     private var channels: [TVChannel] = []
     private var filteredChannels: [TVChannel] = []
     private var favoriteIDs = Set<String>()
@@ -16,6 +18,8 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
     private let searchController = UISearchController(searchResultsController: nil)
     private let emptyLabel = UILabel()
     private var categoryControl: UISegmentedControl!
+    private let genreScrollView = UIScrollView()
+    private var genreControl: UISegmentedControl!
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -40,6 +44,7 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
         tableView.refreshControl?.addTarget(self, action: #selector(refreshRequested), for: .valueChanged)
         updateVisibleChannels()
         loadChannels()
+        loadGenres()
     }
 
     private func configureSearch() {
@@ -63,12 +68,23 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
     }
 
     private func makeCategoryHeader() -> UIView {
-        let container = UIView(frame: CGRect(x: 0, y: 0, width: tableView.bounds.width, height: 54))
+        let container = UIView(frame: CGRect(x: 0, y: 0, width: tableView.bounds.width, height: 100))
         categoryControl = UISegmentedControl(items: categories)
         categoryControl.selectedSegmentIndex = selectedCategory
         categoryControl.addTarget(self, action: #selector(categoryChanged(_:)), for: .valueChanged)
         categoryControl.frame = CGRect(x: 12, y: 8, width: max(0, container.bounds.width - 24), height: 36)
         container.addSubview(categoryControl)
+
+        genreScrollView.frame = CGRect(x: 12, y: 52, width: max(0, container.bounds.width - 24), height: 36)
+        genreScrollView.showsHorizontalScrollIndicator = false
+        genreControl = UISegmentedControl(items: ["Все жанры"])
+        genreControl.selectedSegmentIndex = 0
+        genreControl.addTarget(self, action: #selector(genreChanged(_:)), for: .valueChanged)
+        genreControl.sizeToFit()
+        genreControl.frame = CGRect(x: 0, y: 0, width: max(genreScrollView.bounds.width, genreControl.bounds.width), height: 36)
+        genreScrollView.addSubview(genreControl)
+        genreScrollView.contentSize = genreControl.bounds.size
+        container.addSubview(genreScrollView)
         return container
     }
 
@@ -77,6 +93,7 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
         guard let header = tableView.tableHeaderView else { return }
         header.frame.size.width = tableView.bounds.width
         categoryControl.frame.size.width = max(0, header.bounds.width - 24)
+        genreScrollView.frame.size.width = max(0, header.bounds.width - 24)
         if header.frame != tableView.tableHeaderView?.frame {
             tableView.tableHeaderView = header
         }
@@ -90,6 +107,41 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
     @objc private func categoryChanged(_ sender: UISegmentedControl) {
         selectedCategory = sender.selectedSegmentIndex
         updateVisibleChannels()
+    }
+
+    @objc private func genreChanged(_ sender: UISegmentedControl) {
+        if sender.selectedSegmentIndex == 0 {
+            selectedGenreID = nil
+        } else {
+            let index = sender.selectedSegmentIndex - 1
+            selectedGenreID = index < genres.count ? genres[index].id : nil
+        }
+        updateVisibleChannels()
+    }
+
+    private func loadGenres() {
+        APIClient.shared.fetchGenres { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                guard case .success(let loaded) = result else { return }
+                self.genres = loaded.sorted {
+                    (Int($0.order ?? "") ?? Int.max) < (Int($1.order ?? "") ?? Int.max)
+                }
+                self.genreControl.removeAllSegments()
+                self.genreControl.insertSegment(withTitle: "Все жанры", at: 0, animated: false)
+                for (index, genre) in self.genres.enumerated() {
+                    self.genreControl.insertSegment(withTitle: genre.title, at: index + 1, animated: false)
+                }
+                self.genreControl.selectedSegmentIndex = 0
+                self.genreControl.sizeToFit()
+                self.genreControl.frame = CGRect(x: 0, y: 0,
+                                                  width: max(self.genreScrollView.bounds.width, self.genreControl.bounds.width),
+                                                  height: 36)
+                self.genreScrollView.contentSize = self.genreControl.bounds.size
+                self.genreScrollView.setContentOffset(.zero, animated: false)
+                self.updateVisibleChannels()
+            }
+        }
     }
 
     @objc private func refreshRequested() {
@@ -155,6 +207,8 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
         default:
             break
         }
+
+        if let genreID = selectedGenreID { result = result.filter { $0.genreID == genreID } }
 
         let query = searchController.searchBar.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !query.isEmpty {

@@ -40,6 +40,12 @@ jobs:
           cp -R android-artifact/. android-expanded/ 2>/dev/null || true
           echo "=== Relevant source files ==="
           find android-expanded -type f | grep -Ei '\\.(java|kt|xml|json|txt|smali)$' | head -250 || true
+          echo "=== Activation request and Retrofit interface ==="
+          for file in android-expanded/apk-extracted/sources/defpackage/yt.java android-expanded/apk-extracted/sources/defpackage/o3.java android-expanded/apk-extracted/sources/defpackage/m3.java android-expanded/apk-extracted/sources/defpackage/f12.java; do
+            if [ -f "$file" ]; then echo "--- $file"; sed -n '1,260p' "$file"; fi
+          done
+          echo "=== Retrofit endpoint declarations ==="
+          grep -Rni -B 5 -A 12 --include='*.java' -E '@(ey2|GET|POST|Headers|FormUrlEncoded)' android-expanded/apk-extracted/sources | head -2500 || true
           echo "=== API, activation and auth references ==="
           grep -RniE --include='*.java' --include='*.kt' --include='*.smali' --include='*.xml' \
             'get_all_channels|get_genres|create_link|tv_archive|JsHttpRequest|iptv\\.matrix\\.online|tvapp\\.matrix\\.online|activation|activate|auth|token|serial|mac_address|device_id' \

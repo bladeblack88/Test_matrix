@@ -1,20 +1,52 @@
 name: iOS build validation
+
 on:
   push:
     paths:
       - "ios/**"
       - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Build iPad simulator app
     runs-on: macos-14
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Build iPad simulator target
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Validate project structure
+        run: xcodebuild -list -project ios/MatrixIPTV.xcodeproj
+
+      - name: Build for iOS Simulator (iOS 12 deployment target)
         run: |
+          set -o pipefail
           xcodebuild \
             -project ios/MatrixIPTV.xcodeproj \
             -target MatrixIPTV \
             -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: MatrixIPTV-simulator-app
+          path: build/DerivedData/Build/Products/Debug-iphonesimulator/MatrixIPTV.app
+          if-no-files-found: error
+          retention-days: 14

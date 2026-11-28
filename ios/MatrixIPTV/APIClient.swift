@@ -135,6 +135,125 @@ final class APIClient {
         }.resume()
     }
 
+
+    func fetchAllChannels(completion: @escaping (Result<[TVChannel], APIError>) -> Void) {
+        get(parameters: ["type": "itv", "action": "get_all_channels"]) { result in
+            switch result {
+            case .success(let data):
+                do {
+                    let root = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
+                    let js = root?["js"] as? [String: Any]
+                    let rows = js?["data"] as? [[String: Any]] ?? []
+                    let channels = rows.compactMap { self.makeChannel(from: $0) }
+                    completion(.success(channels))
+                } catch {
+                    completion(.failure(.decoding(error)))
+                }
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
+    }
+
+    func fetchGenres(completion: @escaping (Result<[Genre], APIError>) -> Void) {
+        get(parameters: ["type": "itv", "action": "get_genres", "JsHttpRequest": "1-xml"]) { result in
+            switch result {
+            case .success(let data):
+                do {
+                    let root = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
+                    let rows = root?["js"] as? [[String: Any]] ?? []
+                    let genres = rows.compactMap { row -> Genre? in
+                        guard let id = self.stringValue(row["id"]),
+                              let title = self.stringValue(row["title"]) else { return nil }
+                        return Genre(id: id, title: title,
+                                     order: self.stringValue(row["number"]),
+                                     alias: self.stringValue(row["alias"]))
+                    }
+                    completion(.success(genres))
+                } catch {
+                    completion(.failure(.decoding(error)))
+                }
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
+    }
+
+    private func get(parameters: [String: String],
+                     completion: @escaping (Result<Data, APIError>) -> Void) {
+        guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
+            completion(.failure(.invalidURL))
+            return
+        }
+        components.queryItems = parameters.map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let url = components.url else {
+            completion(.failure(.invalidURL))
+            return
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        session.dataTask(with: request) { data, response, error in
+            if let error = error {
+                completion(.failure(.transport(error)))
+                return
+            }
+            guard let http = response as? HTTPURLResponse, let data = data else {
+                completion(.failure(.invalidResponse))
+                return
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                completion(.failure(.httpStatus(http.statusCode)))
+                return
+            }
+            completion(.success(data))
+        }.resume()
+    }
+
+    private func makeChannel(from row: [String: Any]) -> TVChannel? {
+        guard let id = stringValue(row["id"]),
+              let title = stringValue(row["name"]) else { return nil }
+        let rawCommand = stringValue(row["cmd"]) ?? ""
+        let command: String
+        if rawCommand.hasPrefix("udp://@") {
+            command = "http://unitv.matrix.online/udp/" + rawCommand.replacingOccurrences(of: "udp://@", with: "")
+        } else if rawCommand.hasPrefix("udp://") {
+            command = "http://unitv.matrix.online/udp/" + rawCommand.replacingOccurrences(of: "udp://", with: "")
+        } else if rawCommand.hasPrefix("//") {
+            command = String(rawCommand.dropFirst(2))
+        } else {
+            command = rawCommand
+        }
+        let streamURL = URL(string: command)
+        return TVChannel(
+            id: id,
+            title: title,
+            streamURL: streamURL,
+            genreID: stringValue(row["tv_genre_id"]),
+            number: Int(stringValue(row["number"]) ?? "") ?? 0,
+            isHD: boolValue(row["hd"]),
+            archiveEnabled: boolValue(row["enable_tv_archive"]),
+            description: stringValue(row["descr"]),
+            currentProgram: stringValue(row["cur_playing"])
+        )
+    }
+
+    private func stringValue(_ value: Any?) -> String? {
+        guard let value = value, !(value is NSNull) else { return nil }
+        if let string = value as? String { return string }
+        if let number = value as? NSNumber { return number.stringValue }
+        return nil
+    }
+
+    private func boolValue(_ value: Any?) -> Bool {
+        guard let value = value, !(value is NSNull) else { return false }
+        if let number = value as? NSNumber { return number.intValue != 0 }
+        if let string = value as? String {
+            return ["1", "true", "yes"].contains(string.lowercased())
+        }
+        return false
+    }
+
     /// IPTV form transport is retained for the portal API; operation names and
     /// request parameters are added only after the Android calls are verified.
     func post(parameters: [String: String],

@@ -64,7 +64,17 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Package unsigned IPA
+      - name: Add jailbreak-compatible application entitlements
+        run: |
+          set -eu
+          brew install ldid
+          APP="build/DeviceDerivedData/Build/Products/Release-iphoneos/MatrixIPTV.app"
+          test -f "$APP/MatrixIPTV"
+          ldid -Sios/MatrixIPTV/MatrixIPTV.entitlements "$APP/MatrixIPTV"
+          echo "Embedded entitlements:"
+          ldid -e "$APP/MatrixIPTV"
+
+      - name: Package IPA
         run: |
           set -eu
           mkdir -p build/ipa/Payload

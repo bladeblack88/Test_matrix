@@ -110,7 +110,10 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
         case 1:
             result = result.filter { favoriteIDs.contains($0.id) }
         case 2:
-            let positions = Dictionary(uniqueKeysWithValues: recentIDs.enumerated().map { ($1, $0) })
+            var positions: [String: Int] = [:]
+            for (index, identifier) in recentIDs.enumerated() where positions[identifier] == nil {
+                positions[identifier] = index
+            }
             result = result.filter { positions[$0.id] != nil }
                 .sorted { (positions[$0.id] ?? Int.max) < (positions[$1.id] ?? Int.max) }
         case 3:

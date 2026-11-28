@@ -1,28 +1,20 @@
 import UIKit
 
-final class MainSplitViewController: UISplitViewController {
+/// A single-column navigation flow is easier to use on the 7.9-inch iPad mini 2
+/// than a permanently visible split view.
+final class MainSplitViewController: UINavigationController {
     private let channelList = ChannelListViewController()
-    private let detail = ChannelPlayerViewController()
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        preferredDisplayMode = .allVisible
-        presentsWithGesture = false
-        delegate = self
-
-        let master = UINavigationController(rootViewController: channelList)
-        let player = UINavigationController(rootViewController: detail)
-        viewControllers = [master, player]
+    init() {
+        super.init(rootViewController: channelList)
         channelList.onSelectChannel = { [weak self] channel in
-            self?.detail.show(channel: channel)
+            let player = ChannelPlayerViewController()
+            player.show(channel: channel)
+            self?.pushViewController(player, animated: true)
         }
     }
-}
 
-extension MainSplitViewController: UISplitViewControllerDelegate {
-    func splitViewController(_ splitViewController: UISplitViewController,
-                             collapseSecondary secondaryViewController: UIViewController,
-                             onto primaryViewController: UIViewController) -> Bool {
-        return false
+    required init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) is not supported")
     }
 }

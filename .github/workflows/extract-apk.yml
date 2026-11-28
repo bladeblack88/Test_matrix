@@ -1,0 +1,54 @@
+name: Extract decompiled APK
+on:
+  push:
+    paths:
+      - ".github/workflows/extract-apk.yml"
+      - "decompiled_apk.zip"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract archive safely
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path, PurePosixPath
+          archive = Path("decompiled_apk.zip")
+          out = Path("apk-extracted")
+          out.mkdir()
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  p = PurePosixPath(item.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe archive path: {item.filename}")
+                  target = (out / Path(*p.parts)).resolve()
+                  if out.resolve() not in target.parents and target != out.resolve():
+                      raise SystemExit(f"Unsafe archive path: {item.filename}")
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with z.open(item) as src, target.open("wb") as dst:
+                          dst.write(src.read())
+          print(f"Extracted {sum(1 for p in out.rglob('*') if p.is_file())} files")
+          PY
+      - name: Create file inventory
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = sorted(p for p in Path("apk-extracted").rglob("*") if p.is_file())
+          with open("apk-inventory.txt", "w", encoding="utf-8") as f:
+              for p in files:
+                  f.write(f"{p.relative_to('apk-extracted')}\t{p.stat().st_size}\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decompiled-apk-extracted
+          path: |
+            apk-extracted/
+            apk-inventory.txt
+          retention-days: 1

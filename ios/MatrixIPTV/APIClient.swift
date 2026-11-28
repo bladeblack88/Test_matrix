@@ -1,11 +1,69 @@
 import Foundation
+import Security
 
-/// Transport layer only. Typed Matrix API operations must be added after
-/// the Android activation/authentication sequence has been fully mapped.
+struct ActivationCodeResponse: Decodable {
+    let activationCode: String
+    let expiresIn: Int64
+}
+
+struct AppLoginResponse: Decodable {
+    let accessToken: String
+    let refreshToken: String
+}
+
+/// Minimal Keychain-backed storage for the Matrix app session.
+enum SessionTokenStore {
+    private static let service = Bundle.main.bundleIdentifier ?? "online.matrix.ios"
+
+    static var hasAccessToken: Bool {
+        return read(account: "access_token") != nil
+    }
+
+    static func save(accessToken: String, refreshToken: String) {
+        save(value: accessToken, account: "access_token")
+        save(value: refreshToken, account: "refresh_token")
+    }
+
+    static func token(account: String) -> String? {
+        return read(account: account)
+    }
+
+    private static func save(value: String, account: String) {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    private static func read(account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+}
+
+/// Matrix service transport. The activation endpoints and JSON field names
+/// below are mapped from the Android Retrofit interface and DTOs.
 final class APIClient {
     static let shared = APIClient()
 
     let baseURL = URL(string: "https://iptv.matrix.online/server/load.php")!
+    private let authBaseURL = URL(string: "https://tvapp.matrix.online")!
     private let session: URLSession
 
     private init() {
@@ -19,15 +77,72 @@ final class APIClient {
         case invalidResponse
         case httpStatus(Int)
         case transport(Error)
+        case decoding(Error)
+        case invalidURL
     }
 
+    func requestActivation(appGUID: String,
+                           completion: @escaping (Result<ActivationCodeResponse, APIError>) -> Void) {
+        postJSON(path: "/api/v1/auth/app/activate",
+                 body: ["app_guid": appGUID],
+                 completion: completion)
+    }
+
+    func checkActivation(code: String,
+                         completion: @escaping (Result<AppLoginResponse, APIError>) -> Void) {
+        postJSON(path: "/api/v1/auth/app/activate/check",
+                 body: ["activation_code": code],
+                 completion: completion)
+    }
+
+    private func postJSON<T: Decodable>(path: String,
+                                        body: [String: String],
+                                        completion: @escaping (Result<T, APIError>) -> Void) {
+        guard let url = URL(string: path, relativeTo: authBaseURL)?.absoluteURL else {
+            completion(.failure(.invalidURL))
+            return
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
+        } catch {
+            completion(.failure(.decoding(error)))
+            return
+        }
+        session.dataTask(with: request) { data, response, error in
+            if let error = error {
+                completion(.failure(.transport(error)))
+                return
+            }
+            guard let http = response as? HTTPURLResponse, let data = data else {
+                completion(.failure(.invalidResponse))
+                return
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                completion(.failure(.httpStatus(http.statusCode)))
+                return
+            }
+            do {
+                let decoder = JSONDecoder()
+                decoder.keyDecodingStrategy = .convertFromSnakeCase
+                completion(.success(try decoder.decode(T.self, from: data)))
+            } catch {
+                completion(.failure(.decoding(error)))
+            }
+        }.resume()
+    }
+
+    /// IPTV form transport is retained for the portal API; operation names and
+    /// request parameters are added only after the Android calls are verified.
     func post(parameters: [String: String],
               completion: @escaping (Result<Data, APIError>) -> Void) {
         var request = URLRequest(url: baseURL)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded; charset=utf-8",
                          forHTTPHeaderField: "Content-Type")
-
         var components = URLComponents()
         components.queryItems = parameters.map {
             URLQueryItem(name: $0.key, value: $0.value)

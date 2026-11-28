@@ -46,6 +46,12 @@ jobs:
           done
           echo "=== Retrofit endpoint declarations ==="
           grep -Rni -B 5 -A 12 --include='*.java' -E '@(ey2|GET|POST|Headers|FormUrlEncoded)' android-expanded/apk-extracted/sources | head -2500 || true
+          echo "=== Activation response/check DTOs ==="
+          for file in android-expanded/apk-extracted/sources/defpackage/g3.java android-expanded/apk-extracted/sources/defpackage/wk.java android-expanded/apk-extracted/sources/defpackage/l3.java android-expanded/apk-extracted/sources/defpackage/fu.java android-expanded/apk-extracted/sources/defpackage/gi.java; do
+            if [ -f "$file" ]; then echo "--- $file"; sed -n '1,240p' "$file"; fi
+          done
+          echo "=== app_guid, activation code, base URL references ==="
+          grep -Rni -B 4 -A 8 --include='*.java' -E 'app_guid|activationCode|expiresAtEpochMs|tvapp\\.matrix\\.online|baseUrl|base_url' android-expanded/apk-extracted/sources/defpackage | head -1800 || true
           echo "=== API, activation and auth references ==="
           grep -RniE --include='*.java' --include='*.kt' --include='*.smali' --include='*.xml' \
             'get_all_channels|get_genres|create_link|tv_archive|JsHttpRequest|iptv\\.matrix\\.online|tvapp\\.matrix\\.online|activation|activate|auth|token|serial|mac_address|device_id' \

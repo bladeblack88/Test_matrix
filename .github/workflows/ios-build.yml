@@ -50,3 +50,33 @@ jobs:
           path: build/DerivedData/Build/Products/Debug-iphonesimulator/MatrixIPTV.app
           if-no-files-found: error
           retention-days: 14
+
+      - name: Build unsigned iPad device app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/MatrixIPTV.xcodeproj \
+            -scheme MatrixIPTV \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build/DeviceDerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned IPA for sideload signing
+        run: |
+          set -eu
+          mkdir -p build/ipa/Payload
+          cp -R build/DeviceDerivedData/Build/Products/Release-iphoneos/MatrixIPTV.app build/ipa/Payload/
+          cd build/ipa
+          zip -qr ../MatrixIPTV-unsigned.ipa Payload
+
+      - name: Upload unsigned iPad IPA
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: MatrixIPTV-unsigned-IPA
+          path: build/MatrixIPTV-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

@@ -91,3 +91,13 @@ The Android Retrofit service confirms these GET requests to `https://iptv.matrix
 The Android channel DTO fields are `id`, `name`, `number`, `cmd`, `descr`, `tv_genre_id`, `status`, `archive`, `enable_tv_archive`, `fav`, `cur_playing`, and `hd`. The iOS API adapter now calls the confirmed channel/genre GET operations, reads the channel list from `js.data`, and normalizes `udp://` stream commands through `http://unitv.matrix.online/udp/`.
 
 The channel screen now loads the live channel list at startup and on pull-to-refresh. Playback, EPG, and archive still need real-device/service verification; a successful simulator compile does not prove that the Matrix account or every stream format will work on iOS.
+
+## Current iPad port progress (2026-11-28)
+
+- The GitHub Actions pipeline now successfully builds an unsigned device `.ipa` in addition to the simulator app. Latest successful run: https://github.com/bladeblack88/Test_matrix/actions/runs/46157717587
+- The `MatrixIPTV-unsigned-IPA` artifact is a device build but is not signed for installation. It must be signed with a valid Apple provisioning profile before iPadOS will install it.
+- Channel catalogue and genre loading are connected to the confirmed IPTV requests. The iPad list has search, genre/category filters, favorites, recent and popular ordering.
+- Archive-link creation is now wired to the exact Android request: `type=tv_archive`, `action=create_link`, `cmd=auto /media/{channel-id}.mpg`, `JsHttpRequest=1-xml`. The player exposes an Archive action for channels whose DTO enables archive.
+- Token refresh is mapped to `POST /api/v1/auth/app/refresh` with JSON `refresh_token`; the iOS client now has a refresh operation and stores the returned token pair.
+- The archive response parser and real server playback still require validation. EPG schedule action values have not yet been established from the decompiled client, so no guessed EPG request is sent.
+- Playback compatibility remains device-dependent: AVPlayer on iOS 12 does not support every codec/container that Android's player may support.

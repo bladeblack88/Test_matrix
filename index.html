@@ -41,11 +41,11 @@
   </ol>
 
   <h2>Отправить ошибку запуска</h2>
-  <p>Если приложение закрывается сразу после запуска, вставьте сюда скопированный текст ошибки или crash log с iPad. Затем нажмите кнопку и вставьте скопированный текст в наш чат.</p>
-  <textarea id="crashLog" class="logbox" placeholder="Вставьте сюда текст ошибки с iPad..."></textarea>
-  <button id="copyLog" class="logbutton" type="button">Скопировать текст для отправки</button>
+  <p>Вставьте сюда скопированный crash log с iPad. Нажмите кнопку — откроется GitHub с подготовленным отчётом. На странице GitHub проверьте текст и нажмите <b>Submit new issue</b>. После этого отчёт сохранится в репозитории.</p>
+  <textarea id="crashLog" class="logbox" placeholder="Вставьте сюда полный текст ошибки с iPad..."></textarea>
+  <button id="sendLog" class="logbutton" type="button">Отправить ошибку в GitHub</button>
   <p id="logStatus" class="logstatus" aria-live="polite"></p>
-  <p class="note">Текст остаётся в этом окне и автоматически никуда не отправляется. После копирования вернитесь в чат и вставьте его сообщением.</p>
+  <p class="note"><b>Важно:</b> GitHub Issues публичные — перед отправкой удалите из журнала пароли, токены, адреса серверов и другие личные данные. Нажатие кнопки только подготовит отчёт; публикация произойдёт после вашего подтверждения на GitHub. Очень большие журналы могут не поместиться в ссылку — тогда отправьте только начало файла и строки Exception Type / Termination Reason / Crashed Thread.</p>
 
   <p class="note"><b>Важно:</b> IPA не подписан Apple. Для установки требуется джейлбрейк и совместимая версия AppSync Unified. Это тестовая сборка; работа приложения и поддержка отдельных видеопотоков проверяются на устройстве.</p>
   <div class="links">
@@ -57,7 +57,7 @@
 <script>
   (function () {
     var field = document.getElementById('crashLog');
-    var button = document.getElementById('copyLog');
+    var button = document.getElementById('sendLog');
     var status = document.getElementById('logStatus');
     button.addEventListener('click', function () {
       var value = field.value.trim();
@@ -65,26 +65,16 @@
         status.textContent = 'Сначала вставьте текст ошибки в поле выше.';
         return;
       }
-      function copied() {
-        status.textContent = 'Текст скопирован. Вернитесь в чат и вставьте его сюда.';
+      var title = 'Crash report: MatrixIPTV closes on launch';
+      var body = '## Crash log from iPad\n\n```text\n' + value + '\n```\n\nSubmitted from the project website.';
+      var url = 'https://github.com/bladeblack88/Test_matrix/issues/new?title=' +
+        encodeURIComponent(title) + '&body=' + encodeURIComponent(body);
+      if (url.length > 180000) {
+        status.textContent = 'Журнал слишком большой для одной формы GitHub. Вставьте только начало файла и строки Exception Type, Termination Reason и Crashed Thread.';
+        return;
       }
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(value).then(copied).catch(fallbackCopy);
-      } else {
-        fallbackCopy();
-      }
-      function fallbackCopy() {
-        field.focus();
-        field.select();
-        try {
-          var ok = document.execCommand('copy');
-          status.textContent = ok
-            ? 'Текст скопирован. Вернитесь в чат и вставьте его сюда.'
-            : 'Не удалось скопировать автоматически — выделите текст в поле и скопируйте вручную.';
-        } catch (e) {
-          status.textContent = 'Не удалось скопировать автоматически — выделите текст в поле и скопируйте вручную.';
-        }
-      }
+      status.textContent = 'Открываю GitHub. Проверьте отчёт и нажмите Submit new issue для сохранения.';
+      window.location.href = url;
     });
   }());
 </script>

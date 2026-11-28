@@ -77,3 +77,17 @@ The iOS client now generates and persists a stable app GUID, requests and displa
 The channel screen now includes local search, All/Favorites/Recent/Popular/HD filters, persistent favorites, and recent/popular counters. It accepts a channel list through `setChannels(_:)`; it intentionally does not send guessed IPTV requests or fabricate sample streams.
 
 The IPTV catalog request signatures, authentication header rules, response envelope and stream URL conversion still need exact mapping from the Android implementation before connecting live channels.
+
+
+## Verified IPTV catalog contract
+
+The Android Retrofit service confirms these GET requests to `https://iptv.matrix.online/server/load.php`:
+
+- Channels: `type=itv`, `action=get_all_channels`. The response envelope is `js.data`.
+- Genres: `type=itv`, `action=get_genres`, `JsHttpRequest=1-xml`. The response contains a `js` list.
+- EPG method signature uses `ch_id`, `type`, `action`, `date`, and `p`; exact EPG action values and pagination behavior remain to be mapped.
+- Archive link: `type=tv_archive`, `action=create_link`, `cmd=auto /media/{channel-id}.mpg`, `JsHttpRequest=1-xml`.
+
+The Android channel DTO fields are `id`, `name`, `number`, `cmd`, `descr`, `tv_genre_id`, `status`, `archive`, `enable_tv_archive`, `fav`, `cur_playing`, and `hd`. The iOS API adapter now calls the confirmed channel/genre GET operations, reads the channel list from `js.data`, and normalizes `udp://` stream commands through `http://unitv.matrix.online/udp/`.
+
+The channel screen now loads the live channel list at startup and on pull-to-refresh. Playback, EPG, and archive still need real-device/service verification; a successful simulator compile does not prove that the Matrix account or every stream format will work on iOS.

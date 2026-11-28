@@ -106,6 +106,9 @@ final class APIClient {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token = SessionTokenStore.token(account: "access_token"), !token.isEmpty {
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
         do {
             request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
         } catch {
@@ -193,6 +196,12 @@ final class APIClient {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token = SessionTokenStore.token(account: "access_token"), !token.isEmpty {
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
+        if let token = SessionTokenStore.token(account: "access_token"), !token.isEmpty {
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
         session.dataTask(with: request) { data, response, error in
             if let error = error {
                 completion(.failure(.transport(error)))
@@ -262,6 +271,9 @@ final class APIClient {
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded; charset=utf-8",
                          forHTTPHeaderField: "Content-Type")
+        if let token = SessionTokenStore.token(account: "access_token"), !token.isEmpty {
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
         var components = URLComponents()
         components.queryItems = parameters.map {
             URLQueryItem(name: $0.key, value: $0.value)

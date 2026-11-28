@@ -199,9 +199,6 @@ final class APIClient {
         if let token = SessionTokenStore.token(account: "access_token"), !token.isEmpty {
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         }
-        if let token = SessionTokenStore.token(account: "access_token"), !token.isEmpty {
-            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        }
         session.dataTask(with: request) { data, response, error in
             if let error = error {
                 completion(.failure(.transport(error)))

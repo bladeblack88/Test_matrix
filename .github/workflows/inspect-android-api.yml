@@ -60,6 +60,11 @@ jobs:
           for file in android-expanded/apk-extracted/sources/defpackage/jy1.java android-expanded/apk-extracted/sources/defpackage/a12.java android-expanded/apk-extracted/sources/defpackage/f12.java; do
             if [ -f "$file" ]; then echo "--- $file"; sed -n '1,220p' "$file"; fi
           done
+          echo "=== IPTV response models ==="
+          for name in k80 ll1 x61 no z60 s51 h60; do
+            file="android-expanded/apk-extracted/sources/defpackage/$name.java"
+            if [ -f "$file" ]; then echo "--- $file"; sed -n '1,240p' "$file"; fi
+          done
           echo "=== API, activation and auth references ==="
           grep -RniE --include='*.java' --include='*.kt' --include='*.smali' --include='*.xml' \
             'get_all_channels|get_genres|create_link|tv_archive|JsHttpRequest|iptv\\.matrix\\.online|tvapp\\.matrix\\.online|activation|activate|auth|token|serial|mac_address|device_id' \

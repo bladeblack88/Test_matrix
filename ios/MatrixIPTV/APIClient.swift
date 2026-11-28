@@ -130,18 +130,16 @@ final class APIClient {
                     let root = try JSONSerialization.jsonObject(with: data, options: [])
                     let dictionary = root as? [String: Any]
                     let js = dictionary?["js"] as? [String: Any]
-                    let candidates = [
-                        js?["cmd"] as? String,
-                        js?["url"] as? String,
-                        dictionary?["cmd"] as? String,
-                        dictionary?["url"] as? String,
-                        root as? String
-                    ]
-                    guard let link = candidates.compactMap({ $0 }).first(where: { !$0.isEmpty }),
+                    if let message = js?["error"] as? String, !message.isEmpty {
+                        completion(.failure(.decoding(NSError(domain: "MatrixArchive", code: 2,
+                            userInfo: [NSLocalizedDescriptionKey: message]))))
+                        return
+                    }
+                    guard let link = js?["cmd"] as? String, !link.isEmpty,
                           let url = URL(string: link), let scheme = url.scheme,
                           ["http", "https"].contains(scheme.lowercased()) else {
                         completion(.failure(.decoding(NSError(domain: "MatrixArchive", code: 1,
-                            userInfo: [NSLocalizedDescriptionKey: "Сервер не вернул ссылку архива."]))))
+                            userInfo: [NSLocalizedDescriptionKey: "Сервер не вернул корректную ссылку архива."]))))
                         return
                     }
                     completion(.success(url))

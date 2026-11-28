@@ -34,7 +34,7 @@ jobs:
           set -o pipefail
           xcodebuild \
             -project ios/MatrixIPTV.xcodeproj \
-            -target MatrixIPTV \
+            -scheme MatrixIPTV \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \

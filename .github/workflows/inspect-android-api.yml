@@ -1,6 +1,9 @@
 name: Inspect Android API implementation
 
 on:
+  push:
+    paths:
+      - ".github/workflows/inspect-android-api.yml"
   workflow_dispatch:
     inputs:
       source_run_id:

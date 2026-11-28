@@ -239,7 +239,7 @@ final class APIClient {
         }
     }
 
-    private func get(parameters: [String: String],
+    private func get(parameters: [String: String], allowRefresh: Bool = true,
                      completion: @escaping (Result<Data, APIError>) -> Void) {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             completion(.failure(.invalidURL))
@@ -266,7 +266,18 @@ final class APIClient {
                 return
             }
             guard (200..<300).contains(http.statusCode) else {
-                completion(.failure(.httpStatus(http.statusCode)))
+                if http.statusCode == 401 && allowRefresh {
+                    self.refreshSession { refreshResult in
+                        switch refreshResult {
+                        case .success:
+                            self.get(parameters: parameters, allowRefresh: false, completion: completion)
+                        case .failure:
+                            completion(.failure(.httpStatus(401)))
+                        }
+                    }
+                } else {
+                    completion(.failure(.httpStatus(http.statusCode)))
+                }
                 return
             }
             completion(.success(data))

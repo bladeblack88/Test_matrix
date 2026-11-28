@@ -39,6 +39,7 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
         tableView.refreshControl = UIRefreshControl()
         tableView.refreshControl?.addTarget(self, action: #selector(refreshRequested), for: .valueChanged)
         updateVisibleChannels()
+        loadChannels()
     }
 
     private func configureSearch() {
@@ -52,7 +53,7 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
     }
 
     private func configureEmptyState() {
-        emptyLabel.text = "Список каналов пока пуст.\nПодключение к Matrix API будет добавлено после проверки точного сценария авторизации Android-приложения."
+        emptyLabel.text = "Загружаем список телеканалов…"
         emptyLabel.textColor = UIColor(white: 1, alpha: 0.62)
         emptyLabel.textAlignment = .center
         emptyLabel.numberOfLines = 0
@@ -92,10 +93,39 @@ final class ChannelListViewController: UITableViewController, UISearchResultsUpd
     }
 
     @objc private func refreshRequested() {
-        // The refresh control is deliberately not connected to guessed API
-        // parameters. It is ready for the verified Matrix channel request.
-        updateVisibleChannels()
-        tableView.refreshControl?.endRefreshing()
+        loadChannels()
+    }
+
+    private func loadChannels() {
+        emptyLabel.text = "Загружаем список телеканалов…"
+        if channels.isEmpty { emptyLabel.isHidden = false }
+        APIClient.shared.fetchAllChannels { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.tableView.refreshControl?.endRefreshing()
+                switch result {
+                case .success(let loaded):
+                    self.channels = loaded.sorted { $0.number < $1.number }
+                    self.emptyLabel.text = loaded.isEmpty
+                        ? "Сервер не вернул телеканалы."
+                        : "В этой категории пока нет телеканалов."
+                    self.updateVisibleChannels()
+                case .failure(let error):
+                    self.emptyLabel.text = "Не удалось загрузить каналы.\n" + self.message(for: error)
+                    self.updateVisibleChannels()
+                }
+            }
+        }
+    }
+
+    private func message(for error: APIClient.APIError) -> String {
+        switch error {
+        case .invalidResponse: return "Некорректный ответ сервера."
+        case .httpStatus(let code): return "HTTP \(code)."
+        case .transport(let underlying): return underlying.localizedDescription
+        case .decoding: return "Формат ответа сервера не распознан."
+        case .invalidURL: return "Неверный адрес API."
+        }
     }
 
     /// The verified service adapter will supply channels through this method.

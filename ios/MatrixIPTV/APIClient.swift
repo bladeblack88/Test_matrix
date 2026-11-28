@@ -11,6 +11,11 @@ struct AppLoginResponse: Decodable {
     let refreshToken: String
 }
 
+struct AppRefreshResponse: Decodable {
+    let accessToken: String
+    let refreshToken: String
+}
+
 /// Minimal Keychain-backed storage for the Matrix app session.
 enum SessionTokenStore {
     private static let service = Bundle.main.bundleIdentifier ?? "online.matrix.ios"
@@ -93,6 +98,60 @@ final class APIClient {
         postJSON(path: "/api/v1/auth/app/activate/check",
                  body: ["activation_code": code],
                  completion: completion)
+    }
+
+    func refreshSession(completion: @escaping (Result<AppRefreshResponse, APIError>) -> Void) {
+        guard let refresh = SessionTokenStore.token(account: "refresh_token"), !refresh.isEmpty else {
+            completion(.failure(.invalidResponse))
+            return
+        }
+        postJSON(path: "/api/v1/auth/app/refresh",
+                 body: ["refresh_token": refresh]) { (result: Result<AppRefreshResponse, APIError>) in
+            if case .success(let tokens) = result {
+                SessionTokenStore.save(accessToken: tokens.accessToken, refreshToken: tokens.refreshToken)
+            }
+            completion(result)
+        }
+    }
+
+    /// The Android client requests archive links with these exact portal parameters.
+    func fetchArchiveLink(channelID: String,
+                          completion: @escaping (Result<URL, APIError>) -> Void) {
+        let command = "auto /media/" + channelID + ".mpg"
+        get(parameters: [
+            "type": "tv_archive",
+            "action": "create_link",
+            "cmd": command,
+            "JsHttpRequest": "1-xml"
+        ]) { result in
+            switch result {
+            case .success(let data):
+                do {
+                    let root = try JSONSerialization.jsonObject(with: data, options: [])
+                    let dictionary = root as? [String: Any]
+                    let js = dictionary?["js"] as? [String: Any]
+                    let candidates = [
+                        js?["cmd"] as? String,
+                        js?["url"] as? String,
+                        dictionary?["cmd"] as? String,
+                        dictionary?["url"] as? String,
+                        root as? String
+                    ]
+                    guard let link = candidates.compactMap({ $0 }).first(where: { !$0.isEmpty }),
+                          let url = URL(string: link), let scheme = url.scheme,
+                          ["http", "https"].contains(scheme.lowercased()) else {
+                        completion(.failure(.decoding(NSError(domain: "MatrixArchive", code: 1,
+                            userInfo: [NSLocalizedDescriptionKey: "Сервер не вернул ссылку архива."]))))
+                        return
+                    }
+                    completion(.success(url))
+                } catch {
+                    completion(.failure(.decoding(error)))
+                }
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
     }
 
     private func postJSON<T: Decodable>(path: String,

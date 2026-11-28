@@ -60,3 +60,20 @@ The exact activation/login credentials and full request sequence are not yet est
 3. Implement favorites, search, EPG and archive playback.
 4. Test supported stream formats on iOS 12 and handle unsupported formats explicitly.
 5. Create a device build and sign it using a valid Apple development/distribution provisioning profile before installing on iPad.
+
+
+## Android activation flow mapped
+
+The decompiled Android Retrofit interface confirms these JSON-body POST operations:
+
+- `POST /api/v1/auth/app/activate` with `app_guid`; response fields `activation_code` and `expires_in`.
+- `POST /api/v1/auth/app/activate/check` with `activation_code`; response fields `access_token` and `refresh_token`.
+- Refresh interface: `POST /api/v1/auth/app/refresh` (request DTO and refresh handling still need to be mapped before implementing it).
+
+The iOS client now generates and persists a stable app GUID, requests and displays an activation code, accepts a code for confirmation, and stores the returned tokens in the iOS Keychain. The activation UI is the initial screen when no access token is stored.
+
+## Channel-library work
+
+The channel screen now includes local search, All/Favorites/Recent/Popular/HD filters, persistent favorites, and recent/popular counters. It accepts a channel list through `setChannels(_:)`; it intentionally does not send guessed IPTV requests or fabricate sample streams.
+
+The IPTV catalog request signatures, authentication header rules, response envelope and stream URL conversion still need exact mapping from the Android implementation before connecting live channels.

@@ -1,0 +1,20 @@
+name: iOS build validation
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-build.yml"
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build iPad simulator target
+        run: |
+          xcodebuild \
+            -project ios/MatrixIPTV.xcodeproj \
+            -target MatrixIPTV \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build

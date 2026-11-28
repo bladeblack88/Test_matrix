@@ -86,3 +86,9 @@ jobs:
           done
           echo "=== EPG and archive call sites ==="
           grep -Rni -B 14 -A 22 --include='*.java' -E 'get_epg|epg_simple|create_link|tv_archive|AppRefreshRequest|auth/app/refresh' android-expanded/apk-extracted/sources/defpackage | head -2200 || true
+
+          for file in android-expanded/apk-extracted/sources/defpackage/no.java android-expanded/apk-extracted/sources/defpackage/ko.java android-expanded/apk-extracted/sources/defpackage/ll1.java android-expanded/apk-extracted/sources/defpackage/x61.java; do
+            if [ -f "$file" ]; then echo "--- $file"; sed -n '1,240p' "$file"; fi
+          done
+          echo "=== Archive and EPG response model usages ==="
+          grep -Rni -B 8 -A 14 --include='*.java' -E 'get_epg|epg_simple|create_link|markArchive|startMs|stopMs|\.d\("tv_archive"' android-expanded/apk-extracted/sources/defpackage | head -1800 || true

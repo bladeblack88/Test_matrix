@@ -52,6 +52,10 @@ jobs:
           done
           echo "=== app_guid, activation code, base URL references ==="
           grep -Rni -B 4 -A 8 --include='*.java' -E 'app_guid|activationCode|expiresAtEpochMs|tvapp\\.matrix\\.online|baseUrl|base_url' android-expanded/apk-extracted/sources/defpackage | head -1800 || true
+          echo "=== Exact IPTV operations and portal configuration ==="
+          grep -Rni -B 12 -A 18 --include='*.java' --include='*.kt' --include='*.smali' -E 'get_all_channels|get_genres|create_link|JsHttpRequest|load\\.php|tvapp\\.matrix\\.online|iptv\\.matrix\\.online' android-expanded/apk-extracted/sources | head -2600 || true
+          echo "=== IPTV request methods and data sources ==="
+          grep -Rni -B 6 -A 12 --include='*.java' -E 'enable_tv_archive|tv_archive|action.*get_|type.*itv|server/load' android-expanded/apk-extracted/sources/defpackage | head -1800 || true
           echo "=== API, activation and auth references ==="
           grep -RniE --include='*.java' --include='*.kt' --include='*.smali' --include='*.xml' \
             'get_all_channels|get_genres|create_link|tv_archive|JsHttpRequest|iptv\\.matrix\\.online|tvapp\\.matrix\\.online|activation|activate|auth|token|serial|mac_address|device_id' \

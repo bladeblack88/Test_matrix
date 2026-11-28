@@ -70,6 +70,11 @@ jobs:
             file="android-expanded/apk-extracted/sources/defpackage/$name.java"
             if [ -f "$file" ]; then echo "--- $file"; sed -n '1,260p' "$file"; fi
           done
+          echo "=== Channel JSON field serializer ==="
+          for name in j60 i80 x22 s5; do
+            file="android-expanded/apk-extracted/sources/defpackage/$name.java"
+            if [ -f "$file" ]; then echo "--- $file"; sed -n '1,260p' "$file"; fi
+          done
           echo "=== API, activation and auth references ==="
           grep -RniE --include='*.java' --include='*.kt' --include='*.smali' --include='*.xml' \
             'get_all_channels|get_genres|create_link|tv_archive|JsHttpRequest|iptv\\.matrix\\.online|tvapp\\.matrix\\.online|activation|activate|auth|token|serial|mac_address|device_id' \
